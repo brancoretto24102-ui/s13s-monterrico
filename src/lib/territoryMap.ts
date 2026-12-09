@@ -299,6 +299,12 @@ export function geometryCenter(geometry: MapGeometry): MapPoint {
   const center: MapPoint = [originX + x / (6 * a), originY + y / (6 * a)];
   return Number.isFinite(center[0]) && inside(center, ring) ? center : ring[0];
 }
+export function geometryReferencePoint(geometry: MapGeometry): MapPoint {
+  const ring = [...geometry.coordinates].sort(
+    (a, b) => Math.abs(area(b[0])) - Math.abs(area(a[0])),
+  )[0][0];
+  return partLabelPoint(ring);
+}
 export function googleMapsUrl(geometry: MapGeometry) {
   const [lng, lat] = geometryCenter(geometry);
   return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(7)},${lng.toFixed(7)}`;

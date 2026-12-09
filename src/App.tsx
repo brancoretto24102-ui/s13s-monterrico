@@ -47,6 +47,8 @@ import DataPager from "./components/DataPager";
 import { can } from "./lib/permissions";
 import type { MapShape } from "./lib/territoryMap";
 const TerritoryMapPanel = lazy(() => import("./components/TerritoryMapPanel"));
+const TerritoryDirectView = lazy(() => import("./components/TerritoryDirectView"));
+import { parseTerritoryLink } from "./lib/territoryDirectLink";
 import Access from "./components/Access";
 import { closeAppSession } from "./lib/sessionScope";
 import InstallApp from "./components/InstallApp";
@@ -729,6 +731,21 @@ export default function App({
         <button className="secondary" onClick={() => void logout()}>
           Cerrar sesión
         </button>
+      </div>
+    );
+  const directRoute = parseTerritoryLink(window.location.search);
+  if (directRoute && !demo)
+    return can(profile, "maps.view") ? (
+      <Suspense fallback={<div className="loading-screen">Preparando territorio…</div>}>
+        <TerritoryDirectView route={directRoute} today={today} onLogout={() => void logout()} />
+      </Suspense>
+    ) : (
+      <div className="loading-screen">
+        <ShieldCheck size={35} />
+        <h1>Territorio {directRoute.label}</h1>
+        <p>Tu perfil necesita permiso para visualizar territorios geográficos.</p>
+        <a href={import.meta.env.BASE_URL}>Volver al sistema</a>
+        <button className="secondary" onClick={() => void logout()}>Cerrar sesión</button>
       </div>
     );
   function territoryTable(limit?: number) {
