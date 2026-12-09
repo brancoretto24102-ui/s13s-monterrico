@@ -9,6 +9,8 @@ import {
   parseGoogleReturn,
 } from "./oauthFlow";
 
+import { parseTerritoryLink } from "./territoryDirectLink";
+const directReturnKey = "s13s-monterrico-territory-return";
 const storage = createOAuthStorage(() => window.sessionStorage);
 const oauth = configured
   ? createClient(supabaseUrl!, publishableKey!, {
@@ -51,6 +53,11 @@ export async function startGoogleLogin() {
       "No se pudo iniciar el ingreso con Google. Inténtalo nuevamente.",
     );
   storage.setItem(OAUTH_FLOW_KEY, data.flowId);
+  try {
+    const direct = parseTerritoryLink(window.location.search);
+    if (direct) sessionStorage.setItem(directReturnKey, JSON.stringify({ slug: direct.slug, until: Date.now() + 600_000 }));
+    else sessionStorage.removeItem(directReturnKey);
+  } catch { /* The map can still be opened again from its original link. */ }
   window.location.assign(data.url);
 }
 let callback: Promise<string | undefined> | undefined;
@@ -80,6 +87,15 @@ export function completeGoogleLogin() {
       });
       if (sessionError)
         return "No se pudo completar la sesión. Vuelve a iniciar el ingreso.";
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(directReturnKey) ?? "null");
+        const direct = saved && saved.until > Date.now() && typeof saved.slug === "string" ? parseTerritoryLink("?territorio=" + encodeURIComponent(saved.slug)) : null;
+        if (direct && !parseTerritoryLink(window.location.search)) {
+          const url = new URL(window.location.href);
+          url.searchParams.set("territorio", direct.slug);
+          window.history.replaceState(null, "", url.pathname + url.search);
+        }
+      } catch { /* Invalid or expired route; ignore. */ }
     } catch {
       return "No se pudo completar el ingreso. Revisa la conexión y vuelve a intentarlo.";
     } finally {
@@ -88,6 +104,7 @@ export function completeGoogleLogin() {
       storage.removeItem(`${OAUTH_STORAGE_KEY}-code-verifier`);
       storage.removeItem(OAUTH_FLOW_KEY);
       storage.clearSession();
+      try { sessionStorage.removeItem(directReturnKey); } catch { /* No route persisted. */ }
     }
   }
 }
